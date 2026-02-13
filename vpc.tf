@@ -110,3 +110,76 @@ resource "aws_route_table_association" "akin_private_rta" {
   subnet_id      = aws_subnet.akin_private_subnet.id
   route_table_id = aws_route_table.akin_private_route_table.id
 }
+
+# FIXED: Add VPC Flow Logs for network visibility
+
+# IAM Role for VPC Flow Logs
+resource "aws_iam_role" "akin_flow_logs_role" {
+  name = "akin-vpc-flow-logs-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "vpc-flow-logs.amazonaws.com"
+        }
+      }
+    ]
+  })
+
+  tags = {
+    Name    = "akin-flow-logs-role"
+    Project = "akin-secure-vpc-project"
+  }
+}
+
+# IAM Policy for Flow Logs to write to CloudWatch
+resource "aws_iam_role_policy" "akin_flow_logs_policy" {
+  name = "akin-vpc-flow-logs-policy"
+  role = aws_iam_role.akin_flow_logs_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+          "logs:DescribeLogGroups",
+          "logs:DescribeLogStreams"
+        ]
+        Effect   = "Allow"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+# CloudWatch Log Group to store flow logs
+resource "aws_cloudwatch_log_group" "akin_flow_logs" {
+  name              = "/aws/vpc/akin-vpc-flow-logs"
+  retention_in_days = 30
+
+  tags = {
+    Name    = "akin-vpc-flow-logs"
+    Project = "akin-secure-vpc-project"
+  }
+}
+
+# VPC Flow Logs - Captures all network traffic
+resource "aws_flow_log" "akin_vpc_flow_log" {
+  vpc_id               = aws_vpc.akin_vpc.id
+  traffic_type         = "ALL"
+  log_destination_type = "cloud-watch-logs"
+  log_destination      = aws_cloudwatch_log_group.akin_flow_logs.arn
+  iam_role_arn         = aws_iam_role.akin_flow_logs_role.arn
+
+  tags = {
+    Name    = "akin-vpc-flow-log"
+    Project = "akin-secure-vpc-project"
+  }
+}

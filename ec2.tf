@@ -17,6 +17,18 @@ resource "aws_instance" "akin_bastion" {
   subnet_id              = aws_subnet.akin_public_subnet.id
   vpc_security_group_ids = [aws_security_group.akin_bastion_sg.id]
 
+  # FIXED: Encrypt root volume
+  root_block_device {
+    encrypted   = true
+    volume_type = "gp3"
+  }
+
+  # FIXED: Require IMDSv2 (prevents SSRF attacks)
+  metadata_options {
+    http_tokens   = "required"
+    http_endpoint = "enabled"
+  }
+
   tags = {
     Name    = "akin-bastion"
     Project = "akin-secure-vpc-project"
@@ -30,6 +42,18 @@ resource "aws_instance" "akin_private_ec2" {
   key_name               = "ASAWSKeyPair"
   subnet_id              = aws_subnet.akin_private_subnet.id
   vpc_security_group_ids = [aws_security_group.akin_private_sg.id]
+
+  # FIXED: Encrypt root volume
+  root_block_device {
+    encrypted   = true
+    volume_type = "gp3"
+  }
+
+  # FIXED: Require IMDSv2 (prevents SSRF attacks)
+  metadata_options {
+    http_tokens   = "required"
+    http_endpoint = "enabled"
+  }
 
   tags = {
     Name    = "akin-private-ec2"
